@@ -4,6 +4,46 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Project } from "@/lib/site-data";
 
+/**
+ * Card/modal visual: a muted loop, else a number plate, else the first photo, else a placeholder.
+ * A plate wins over a photo so a wide chart can live in the modal gallery uncropped.
+ */
+function ProjectMedia({ p, imgClass }: { p: Project; imgClass: string }) {
+  const firstImg = p.images && p.images[0];
+  if (p.loop) {
+    return (
+      <video
+        className={imgClass}
+        style={p.loop.letterbox ? { objectFit: "contain", background: p.loop.letterbox } : undefined}
+        src={p.loop.src}
+        poster={p.loop.poster}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        aria-label={p.title + " (short muted loop)"}
+      />
+    );
+  }
+  if (p.plate) {
+    return (
+      <div className="site-plate" aria-label={p.plate.value + (p.plate.unit ? " " + p.plate.unit : "") + ", " + p.plate.caption}>
+        <div className="site-plate__grid" aria-hidden="true" />
+        <div className="site-plate__figure">
+          <span className="serif site-plate__value">{p.plate.value}</span>
+          {p.plate.unit && <span className="mono site-plate__unit">{p.plate.unit}</span>}
+        </div>
+        <div className="mono site-plate__caption">{p.plate.caption}</div>
+      </div>
+    );
+  }
+  if (firstImg) {
+    return <img src={firstImg.src} alt={firstImg.alt} className={imgClass} loading="lazy" />;
+  }
+  return <div className="placeholder-img" data-label={p.placeholderLabel || p.id}></div>;
+}
+
 type CardProps = {
   p: Project;
   idx: number;
@@ -25,7 +65,7 @@ export function ProjectCard({
   // The compact variant is a fixed 4-up grid, so a portrait tile would break the
   // row rhythm. Force landscape framing there regardless of the source image.
   const orient =
-    !compact && firstImg && firstImg.orient === "portrait" ? "portrait" : "landscape";
+    !compact && !p.loop && !p.plate && firstImg && firstImg.orient === "portrait" ? "portrait" : "landscape";
   const mediaCls =
     "site-project__media " +
     (feature ? "site-project__media--feature " : "") +
@@ -45,11 +85,7 @@ export function ProjectCard({
       aria-label={"Open project: " + p.title}
     >
       <div className={mediaCls}>
-        {firstImg ? (
-          <img src={firstImg.src} alt={firstImg.alt} className="site-project__img" loading="lazy" />
-        ) : (
-          <div className="placeholder-img" data-label={p.placeholderLabel || p.id}></div>
-        )}
+        <ProjectMedia p={p} imgClass="site-project__img" />
         <div className="site-project__media-meta">
           <span className="chip">
             {String(idx + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
@@ -101,25 +137,15 @@ export function ProjectBand({
   );
 }
 
-function VideoOrPlaceholder({ src }: { src: string }) {
+function ModalVideo({ src, poster }: { src: string; poster?: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <div className="site-modal__videoslot">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-          <polygon points="5 3 19 12 5 21 5 3" />
-        </svg>
-        <div className="site-modal__videoslot-text">
-          <div className="site-modal__videoslot-label">VIDEO · COMING SOON</div>
-          <div className="mono site-modal__videoslot-path">{src}</div>
-        </div>
-      </div>
-    );
-  }
+  // A missing video file renders nothing rather than a "coming soon" slot.
+  if (failed) return null;
   return (
     <video
       className="site-modal__video"
       src={src}
+      poster={poster}
       controls
       preload="metadata"
       playsInline
@@ -153,8 +179,8 @@ export function ProjectModal({
 
   if (!project) return null;
   const p = project;
-  const hero = p.images && p.images[0];
-  const rest = p.images && p.images.slice(1);
+  const heroIsPhoto = !p.loop && !p.plate;
+  const rest = p.images && (heroIsPhoto ? p.images.slice(1) : p.images);
 
   return (
     <div className="site-modal-backdrop" onClick={onClose}>
@@ -179,11 +205,7 @@ export function ProjectModal({
         </div>
 
         <div className="site-modal__hero">
-          {hero ? (
-            <img src={hero.src} alt={hero.alt} className="site-modal__hero-img" />
-          ) : (
-            <div className="placeholder-img" data-label={p.placeholderLabel || p.id}></div>
-          )}
+          <ProjectMedia p={p} imgClass="site-modal__hero-img" />
         </div>
 
         <header className="site-modal__head">
@@ -212,7 +234,6 @@ export function ProjectModal({
                 <ul className="site-modal__bullets">
                   {p.bullets.map((b, i) => (
                     <li key={i}>
-                      <span></span>
                       <span>{b}</span>
                     </li>
                   ))}
@@ -243,7 +264,7 @@ export function ProjectModal({
                 rest.map((img, i) => (
                   <img key={i} src={img.src} alt={img.alt} loading="lazy" />
                 ))}
-              {p.videoPath && <VideoOrPlaceholder src={p.videoPath} />}
+              {p.videoPath && <ModalVideo src={p.videoPath} poster={p.videoPoster} />}
             </div>
           </div>
         )}

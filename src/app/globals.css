@@ -778,7 +778,7 @@ body.modal-open { overflow: hidden; }
 }
 
 .site-project--feature {
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   display: grid;
 }
 .site-project--feature .site-project__media {
@@ -1203,3 +1203,92 @@ body.modal-open { overflow: hidden; }
   .v2-stats { grid-template-columns: repeat(2, 1fr); }
   .v2-exp { grid-template-columns: 90px 24px 1fr; gap: 10px; }
 }
+
+/* ---------- Number plate (stands in for a photo) ---------- */
+.site-plate {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 52px 24px 22px;
+  overflow: hidden;
+  color: var(--paper-warm);
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgba(221, 233, 242, 0.16) 0%, transparent 55%),
+    linear-gradient(160deg, var(--ocean-deep) 0%, #16222D 100%);
+}
+.site-plate__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(253, 253, 253, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(253, 253, 253, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 45%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 45%, #000 100%);
+  pointer-events: none;
+}
+.site-plate__figure {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.site-plate__value {
+  font-size: clamp(44px, 6vw, 72px);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+.site-plate__unit {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ocean-soft);
+  text-transform: uppercase;
+}
+.site-plate__caption {
+  position: relative;
+  max-width: 40em;
+  font-size: 10.5px;
+  letter-spacing: 0.10em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: rgba(221, 233, 242, 0.78);
+}
+.site-project--compact .site-plate { padding: 40px 14px 14px; gap: 6px; }
+.site-project--compact .site-plate__value { font-size: 38px; }
+.site-project--compact .site-plate__caption { font-size: 9px; }
+.site-project:hover .site-plate__grid { background-size: 26px 26px; transition: background-size 600ms ease; }
+.site-modal__hero .site-plate { min-height: 320px; padding: 40px; }
+.site-modal__hero .site-plate__value { font-size: 96px; }
+.site-modal__hero .site-plate__caption { font-size: 12px; }
+video.site-project__img, video.site-modal__hero-img { background: #0d1117; }
+/* A plate has no intrinsic shape; let the feature row set its height instead of the 16:10 ratio. */
+.site-project__media--feature:has(> .site-plate) { aspect-ratio: auto; }
+
+/* Gallery: keep each figure's own shape so charts and wide sheets are never cropped. */
+.site-modal__grid img {
+  height: auto;
+  max-height: 560px;
+  object-fit: contain;
+  background: var(--paper-warm);
+  border: 1px solid var(--slate-line);
+}
+.site-modal__grid { align-items: start; }
+.site-modal__video {
+  grid-column: 1 / -1;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #0d0e15;
+  display: block;
+}
+
+/* Loop clips: fit the column (no forced 16:10 on the wide card), and keep the
+   index chip off text that is drawn into the clip itself (e.g. SIMULATION). */
+.site-project__media--feature:has(> video) { aspect-ratio: auto; }
+.site-project__media:has(> video) .site-project__media-meta .chip { display: none; }

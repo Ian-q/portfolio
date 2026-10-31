@@ -35,9 +35,9 @@ function Hero() {
       <div className="v2-hero__topline">
         <div className="v2-hero__pill">
           <span className="v2-hero__dot" />
-          <span className="mono">AVAILABLE FOR TECHNICAL ADVISORY · 2026</span>
+          <span className="mono">BUILDING ELEMENTRAILER · EXPLORING WEARABLE FALL PREDICTION</span>
         </div>
-        <div className="mono v2-hero__loc">{D.location} · ETR ◷</div>
+        <div className="mono v2-hero__loc">{D.location}</div>
       </div>
 
       <div className="v2-hero__grid">
@@ -85,7 +85,7 @@ function Hero() {
               </div>
               <div>
                 <dt className="mono">domain</dt>
-                <dd>Embedded · controls · power · robotics</dd>
+                <dd>Embedded · controls · robotics · on-device ML</dd>
               </div>
             </dl>
             <div className="v2-vcard__foot">
@@ -245,7 +245,7 @@ function Contact() {
           Get in <em className="em-italic">touch</em>.
         </>
       }
-      sub="Open to advisory work, technical collaboration, and conversations about distributed propulsion."
+      sub="Open to technical collaboration and conversations about fall prevention, wearable robotics, embedded ML, and distributed propulsion."
       count="5 channels"
     >
       <div className="v2-contact">
@@ -277,7 +277,7 @@ function Contact() {
       </div>
 
       <div className="v2-footer">
-        <div className="mono">{D.name.toUpperCase()} · PORTFOLIO · 2026 · v1.0.0</div>
+        <div className="mono">{D.name.toUpperCase()} · PORTFOLIO · 2026 · v2.0.0</div>
         <div className="mono">SET IN INSTRUMENT SERIF · INTER · JETBRAINS MONO</div>
       </div>
     </Section>
@@ -378,7 +378,7 @@ export default function SitePage() {
           id="projects"
           num="// 04"
           title={<>Selected <em className="em-italic">work</em>.</>}
-          sub="Projects across vehicle hardware, embedded firmware, controls, and developer tooling — some in production, some on the bench, some coursework I still stand behind. Open any card to read more."
+          sub="Wearable robotics, vehicle hardware, embedded ML, and the tools I build along the way — some on the road, some on the bench, some in simulation and labelled that way, some coursework I still stand behind. Open any card to read more."
           count={`${D.projects.length} items`}
         >
           <div className="site-projects">
