@@ -1,284 +1,218 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { siteData as D, type Patent, type Publication, type Experience, type Education } from "@/lib/site-data";
-import { ProjectBand, ProjectCard, ProjectModal } from "./site-projects";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { siteData as D } from "@/lib/site-data";
+import { ProjectPreview, ProjectRecord, ProjectRow } from "./site-projects";
 
-function Nav({ active }: { active: string }) {
+/** The status word the top bar shows for each section, title-card style. */
+const SECTION: Record<string, { jp: string; word: string }> = {
+  about: { jp: "概要", word: "Overview" },
+  publications: { jp: "論文", word: "Papers" },
+  patents: { jp: "特許", word: "Patents" },
+  projects: { jp: "作品", word: "Projects" },
+  experience: { jp: "経歴", word: "History" },
+  education: { jp: "学歴", word: "Education" },
+  contact: { jp: "連絡", word: "Contact" },
+};
+
+const keyOf = (id: string) => D.nav.findIndex((n) => n.id === id) + 1;
+
+function TopBar({ active }: { active: string }) {
+  const s = SECTION[active];
   return (
-    <nav className="pf-nav v2-nav site-nav" aria-label="Section navigation">
-      <div className="pf-nav__brand v2-nav__brand">
-        <div className="v2-nav__mark">
-          <span className="mono">IA</span>
-        </div>
-        <div className="v2-nav__wordmark mono">
-          IANADELMAN.<span>DEV</span>
-        </div>
+    <header className="tui-top">
+      <a className="tui-top__name" href="#about">
+        {D.name}
+      </a>
+      <div className="tui-top__role">
+        <span>{D.role}</span>
+        <span>{D.company}</span>
       </div>
-      {D.nav.map((n, i) => (
-        <a
-          key={n.id}
-          className={"pf-nav__link v2-nav__link" + (active === n.id ? " pf-nav__link--active" : "")}
-          href={"#" + n.id}
-        >
-          <span className="mono v2-nav__num">{String(i + 1).padStart(2, "0")}</span>
-          <span>{n.label}</span>
-        </a>
-      ))}
-    </nav>
-  );
-}
-
-function Hero() {
-  return (
-    <header className="v2-hero" id="about">
-      <div className="v2-hero__topline">
-        <div className="v2-hero__pill">
-          <span className="v2-hero__dot" />
-          <span className="mono">BUILDING ELEMENTRAILER · EXPLORING WEARABLE FALL PREDICTION</span>
-        </div>
-        <div className="mono v2-hero__loc">{D.location}</div>
-      </div>
-
-      <div className="v2-hero__grid">
-        <div className="v2-hero__left">
-          <div className="eyebrow v2-hero__eyebrow">Ian Adelman / Portfolio</div>
-          <h1 className="v2-hero__h">
-            Embedded systems
-            <br />
-            for <em className="em-italic">moving things</em>.
-          </h1>
-          <p className="v2-hero__lede">{D.bioShort}</p>
-          <div className="v2-hero__bio">
-            {D.bioLong.map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
-          </div>
-        </div>
-
-        <aside className="v2-hero__right">
-          <div className="v2-card v2-vcard">
-            <div className="v2-vcard__head">
-              <span className="eyebrow">Identity</span>
-              <span className="mono v2-vcard__id">/ian-adelman</span>
-            </div>
-            <dl className="v2-vcard__dl">
-              <div>
-                <dt className="mono">name</dt>
-                <dd>{D.name}</dd>
-              </div>
-              <div>
-                <dt className="mono">role</dt>
-                <dd>{D.role}</dd>
-              </div>
-              <div>
-                <dt className="mono">at</dt>
-                <dd>{D.company}</dd>
-              </div>
-              <div>
-                <dt className="mono">based</dt>
-                <dd>{D.location}</dd>
-              </div>
-              <div>
-                <dt className="mono">stack</dt>
-                <dd>{D.stack}</dd>
-              </div>
-              <div>
-                <dt className="mono">domain</dt>
-                <dd>Embedded · controls · robotics · on-device ML</dd>
-              </div>
-            </dl>
-            <div className="v2-vcard__foot">
-              <a href={"mailto:" + D.contact.email} className="v2-vcard__cta">
-                <span>Get in touch</span>
-                <span className="mono">→</span>
-              </a>
-            </div>
-          </div>
-
-          <div className="v2-stats">
-            {[
-              { v: D.publications.length, l: "Papers" },
-              { v: D.patents.length, l: "Patents" },
-              { v: D.projects.length, l: "Projects" },
-              { v: "MS '26", l: "U Washington" },
-            ].map((s, i) => (
-              <div key={i} className="v2-stat">
-                <div className="serif v2-stat__v">{s.v}</div>
-                <div className="eyebrow v2-stat__l">{s.l}</div>
-              </div>
-            ))}
-          </div>
-        </aside>
+      <div className="tui-top__status" aria-hidden="true">
+        <span className="tui-top__jp" lang="ja">
+          {s.jp}
+        </span>
+        <span className="tui-top__word">{s.word}</span>
       </div>
     </header>
   );
 }
 
+function KeyBar({ active }: { active: string }) {
+  return (
+    <nav className="tui-keys" aria-label="Sections">
+      <div className="tui-keys__nav">
+        {D.nav.map((n, i) => (
+          <a
+            key={n.id}
+            href={"#" + n.id}
+            className={"tui-keys__item" + (active === n.id ? " tui-keys__item--on" : "")}
+            aria-current={active === n.id ? "location" : undefined}
+          >
+            <kbd>{i + 1}</kbd>
+            {n.label}
+          </a>
+        ))}
+      </div>
+      <div className="tui-keys__hints" aria-hidden="true">
+        <span>
+          <kbd>J</kbd>
+          <kbd>K</kbd> Select project
+        </span>
+        <span>
+          <kbd>⏎</kbd> Open
+        </span>
+      </div>
+    </nav>
+  );
+}
+
 function Section({
   id,
-  num,
   title,
   sub,
   count,
   children,
 }: {
   id: string;
-  num: string;
-  title: ReactNode;
-  sub?: ReactNode;
-  count: ReactNode;
+  title: string;
+  sub?: string;
+  count: string;
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="v2-section">
-      <div className="v2-section__head">
-        <div className="v2-section__left">
-          <div className="v2-section__num mono">{num}</div>
-        </div>
-        <div className="v2-section__mid">
-          <h2 className="v2-section__h">{title}</h2>
-          {sub && <p className="v2-section__sub">{sub}</p>}
-        </div>
-        <div className="v2-section__right mono">{count}</div>
+    <section id={id} className="tui-sec" aria-labelledby={id + "-h"}>
+      <div className="tui-sec__head">
+        <kbd className="tui-sec__key" aria-hidden="true">
+          {keyOf(id)}
+        </kbd>
+        <h2 id={id + "-h"} className="tui-sec__h">
+          {title}
+        </h2>
+        <span className="tui-sec__jp" lang="ja" aria-hidden="true">
+          {SECTION[id].jp}
+        </span>
+        <span className="tui-sec__rule" aria-hidden="true" />
+        <span className="tui-sec__count">{count}</span>
       </div>
+      {sub && <p className="tui-sec__sub">{sub}</p>}
       {children}
     </section>
   );
 }
 
-function PublicationRow({ p, i }: { p: Publication; i: number }) {
-  const tagCls = p.kind === "Journal" ? "v2-tag v2-tag--wp" : "v2-tag v2-tag--cp";
-  return (
-    <article className="v2-row">
-      <div className="v2-row__idx mono">{String(i + 1).padStart(2, "0")}</div>
-      <div className="v2-row__type">
-        <span className={tagCls}>{p.kind.toUpperCase()}</span>
-      </div>
-      <div className="v2-row__main">
-        <h3 className="v2-row__title">{p.title}</h3>
-        <div className="v2-row__meta mono">
-          <span>{p.venue}</span>
-          <span className="v2-sep">/</span>
-          <span>{p.ref}</span>
-          <span className="v2-sep">/</span>
-          <span>{p.authorship}</span>
-        </div>
-        <p className="v2-row__summary">{p.summary}</p>
-      </div>
-      <div className="v2-row__year mono">{p.year}</div>
-      <div className="v2-row__action">
-        <a href={p.url} target="_blank" rel="noopener noreferrer" className="v2-pill-link">
-          <span>READ</span>
-          <span className="mono">↗</span>
-        </a>
-      </div>
-    </article>
-  );
-}
+function Hero() {
+  const checks: { k: string; v: string; note?: string; state?: "ok" | "run" }[] = [
+    { k: "Papers", v: String(D.publications.length), note: "SAE, Robot Learning, IEEE" },
+    { k: "Patents", v: String(D.patents.length), note: "pending" },
+    { k: "Projects", v: String(D.projects.length), note: "in four groups" },
+    { k: "M.S. Mech E", v: "'26", note: "U Washington, controls" },
+    { k: "Elementrailer", v: "Building", state: "run" },
+    { k: "upright", v: "Early research", note: "wearable fall prediction", state: "run" },
+  ];
 
-function PatentRow({ p, i }: { p: Patent; i: number }) {
   return (
-    <article className="v2-row v2-row--patent">
-      <div className="v2-row__idx mono">{String(i + 1).padStart(2, "0")}</div>
-      <div className="v2-row__type">
-        <span className="v2-tag v2-tag--patent">PATENT · {p.status.toUpperCase()}</span>
+    <header className="tui-hero" id="about">
+      <div className="tui-hero__card">
+        <h1 className="tui-title">
+          <span className="tui-title__a">Embedded</span>
+          <span className="tui-title__b">systems</span>
+          <span className="tui-title__c">for moving things</span>
+        </h1>
+        <p className="tui-hero__lede">{D.bioShort}</p>
       </div>
-      <div className="v2-row__main">
-        <h3 className="v2-row__title">{p.title}</h3>
-        <div className="v2-row__meta mono">
-          <span>{p.ref}</span>
-          <span className="v2-sep">/</span>
-          <span>Filed {p.year}</span>
-        </div>
-        <p className="v2-row__summary">{p.summary}</p>
-      </div>
-      <div className="v2-row__year mono">{p.year}</div>
-      <div className="v2-row__action">
-        <span className="v2-pill-static mono">PENDING</span>
-      </div>
-    </article>
-  );
-}
 
-function ExpRow({ e, last }: { e: Experience; last: boolean }) {
-  return (
-    <article className={"v2-exp" + (last ? " v2-exp--last" : "")}>
-      <div className="v2-exp__years mono">{e.years}</div>
-      <div className="v2-exp__rail">
-        <div className="v2-exp__dot" />
-        <div className="v2-exp__line" />
-      </div>
-      <div className="v2-exp__body">
-        <div className="v2-exp__head">
-          <h3 className="v2-exp__role">{e.role}</h3>
-          <span className="v2-exp__org">{e.org}</span>
+      <div className="tui-hero__side">
+        <div className="tui-pane">
+          <div className="tui-pane__label">Startup</div>
+          <ul className="tui-checks">
+            {checks.map((c, i) => (
+              <li
+                key={c.k}
+                className={"tui-check" + (c.state === "run" ? " tui-check--run" : "")}
+                style={{ animationDelay: 250 + i * 170 + "ms" }}
+              >
+                <span className="tui-check__box" aria-hidden="true" />
+                <span className="tui-check__k">{c.k}</span>
+                <span className="tui-check__v">{c.v}</span>
+                {c.note && <span className="tui-check__note">{c.note}</span>}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="v2-exp__summary">{e.summary}</p>
-      </div>
-    </article>
-  );
-}
 
-function EduCard({ e }: { e: Education }) {
-  return (
-    <article className="site-edu">
-      <div className="site-edu__head">
-        <span className="mono site-edu__date">{e.date.toUpperCase()}</span>
-        <span className="mono site-edu__loc">{e.location}</span>
+        <div className="tui-pane">
+          <div className="tui-pane__label">Identity</div>
+          <dl className="tui-kv">
+            <div>
+              <dt>Name</dt>
+              <dd>{D.name}</dd>
+            </div>
+            <div>
+              <dt>Role</dt>
+              <dd>
+                {D.role}, {D.company}
+              </dd>
+            </div>
+            <div>
+              <dt>Based</dt>
+              <dd>{D.location}</dd>
+            </div>
+            <div>
+              <dt>Stack</dt>
+              <dd>{D.stack}</dd>
+            </div>
+            <div>
+              <dt>Domain</dt>
+              <dd>Embedded · controls · robotics · on-device ML</dd>
+            </div>
+            <div>
+              <dt>Mail</dt>
+              <dd>
+                <a href={"mailto:" + D.contact.email}>{D.contact.email}</a>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </div>
-      <h3 className="site-edu__degree">{e.degree}</h3>
-      <div className="site-edu__school">{e.school}</div>
-      {e.specialty && <div className="site-edu__specialty mono">{e.specialty.toUpperCase()}</div>}
-      {e.notes && <p className="site-edu__notes">{e.notes}</p>}
-    </article>
+
+      <div className="tui-hero__bio">
+        {D.bioLong.map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
+      </div>
+    </header>
   );
 }
 
 function Contact() {
+  const rows = [
+    { k: "Email", v: D.contact.email, href: "mailto:" + D.contact.email, ext: false },
+    { k: "GitHub", v: D.contact.githubLabel, href: D.contact.github, ext: true },
+    { k: "SAE 2026", v: "2026-01-0065", href: D.contact.sae, ext: true },
+    { k: "Robot Learning 2025", v: "ELSP: quaternion kinematics", href: D.contact.elsp, ext: true },
+    { k: "IEEE SoutheastCon 2024", v: "Quaternion-based kinematic modeling & control", href: D.contact.ieee, ext: true },
+  ];
   return (
     <Section
       id="contact"
-      num="// 07"
-      title={
-        <>
-          Get in <em className="em-italic">touch</em>.
-        </>
-      }
+      title="Get in touch"
       sub="Open to technical collaboration and conversations about fall prevention, wearable robotics, embedded ML, and distributed propulsion."
-      count="5 channels"
+      count={rows.length + " channels"}
     >
-      <div className="v2-contact">
-        <a href={"mailto:" + D.contact.email} className="v2-contact__card">
-          <span className="eyebrow">Email · primary</span>
-          <span className="v2-contact__val">{D.contact.email}</span>
-          <span className="mono v2-contact__arr">→</span>
-        </a>
-        <a href={D.contact.github} target="_blank" rel="noopener noreferrer" className="v2-contact__card">
-          <span className="eyebrow">Github</span>
-          <span className="v2-contact__val">{D.contact.githubLabel}</span>
-          <span className="mono v2-contact__arr">↗</span>
-        </a>
-        <a href={D.contact.sae} target="_blank" rel="noopener noreferrer" className="v2-contact__card">
-          <span className="eyebrow">SAE · 2026</span>
-          <span className="v2-contact__val">2026-01-0065</span>
-          <span className="mono v2-contact__arr">↗</span>
-        </a>
-        <a href={D.contact.elsp} target="_blank" rel="noopener noreferrer" className="v2-contact__card">
-          <span className="eyebrow">Robot Learning · 2025</span>
-          <span className="v2-contact__val">ELSP — quaternion kinematics</span>
-          <span className="mono v2-contact__arr">↗</span>
-        </a>
-        <a href={D.contact.ieee} target="_blank" rel="noopener noreferrer" className="v2-contact__card v2-contact__card--wide">
-          <span className="eyebrow">IEEE SoutheastCon · 2024</span>
-          <span className="v2-contact__val">Quaternion-based kinematic modeling &amp; control</span>
-          <span className="mono v2-contact__arr">↗</span>
-        </a>
-      </div>
-
-      <div className="v2-footer">
-        <div className="mono">{D.name.toUpperCase()} · PORTFOLIO · 2026 · v2.0.0</div>
-        <div className="mono">SET IN INSTRUMENT SERIF · INTER · JETBRAINS MONO</div>
+      <div className="tui-table tui-table--contact">
+        {rows.map((r) => (
+          <a
+            key={r.k}
+            className="tui-line tui-line--link"
+            href={r.href}
+            {...(r.ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            <span className="tui-line__k">{r.k}</span>
+            <span className="tui-line__v">{r.v}</span>
+            <span className="tui-line__go">{r.ext ? "Open" : "Write"}</span>
+          </a>
+        ))}
       </div>
     </Section>
   );
@@ -286,175 +220,248 @@ function Contact() {
 
 export default function SitePage() {
   const [active, setActive] = useState("about");
+  const [selId, setSelId] = useState(D.projects[0].id);
   const [openId, setOpenId] = useState<string | null>(null);
+  const returnTo = useRef<string | null>(null);
 
+  // The project list in the order it is drawn: band by band.
+  const ordered = D.projectGroups.flatMap((g) => D.projects.filter((p) => p.group === g.id));
+  const total = ordered.length;
+  const numberOf = (id: string) => ordered.findIndex((p) => p.id === id) + 1;
+  const sel = ordered.find((p) => p.id === selId) || ordered[0];
+  const open = ordered.find((p) => p.id === openId) || null;
+
+  const openProject = useCallback((id: string) => {
+    returnTo.current = id;
+    setSelId(id);
+    setOpenId(id);
+  }, []);
+
+  const closeProject = useCallback(() => {
+    setOpenId(null);
+    const id = returnTo.current;
+    if (id) requestAnimationFrame(() => document.getElementById("row-" + id)?.focus({ preventScroll: true }));
+  }, []);
+
+  const stepProject = useCallback(
+    (dir: 1 | -1) => {
+      setOpenId((cur) => {
+        const i = ordered.findIndex((p) => p.id === cur);
+        if (i < 0) return cur;
+        const next = ordered[(i + dir + total) % total].id;
+        returnTo.current = next;
+        setSelId(next);
+        return next;
+      });
+    },
+    // `ordered` is derived from static data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [total]
+  );
+
+  // Which section the top bar and key bar report.
   useEffect(() => {
     const ids = D.nav.map((n) => n.id);
     const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
     if (!els.length) return;
-
-    const visible = new Map<string, number>();
+    const visible = new Set<string>();
     const obs = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          if (e.isIntersecting) visible.set(e.target.id, e.intersectionRatio);
+          if (e.isIntersecting) visible.add(e.target.id);
           else visible.delete(e.target.id);
         }
-        if (visible.size > 0) {
-          let best: string | null = null;
-          for (const id of ids) {
-            if (visible.has(id)) {
-              best = id;
-              break;
-            }
-          }
-          if (best) setActive(best);
-        }
+        const first = ids.find((id) => visible.has(id));
+        if (first) setActive(first);
       },
-      { rootMargin: "-25% 0px -60% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] }
+      { rootMargin: "-25% 0px -60% 0px" }
     );
     els.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
   }, []);
 
-  const openProject = (id: string) => setOpenId(id);
-  const closeProject = () => setOpenId(null);
-  const openProjectObj = useMemo(
-    () => D.projects.find((p) => p.id === openId) || null,
-    [openId]
-  );
+  // Keys: 1-7 jump to a section, J/K walk the project list, Enter opens the selected line.
+  useEffect(() => {
+    if (openId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
 
+      const n = Number(e.key);
+      if (n >= 1 && n <= D.nav.length) {
+        document.getElementById(D.nav[n - 1].id)?.scrollIntoView();
+        return;
+      }
+      if (e.key === "j" || e.key === "k") {
+        const i = ordered.findIndex((p) => p.id === selId);
+        const next = ordered[Math.max(0, Math.min(total - 1, i + (e.key === "j" ? 1 : -1)))];
+        setSelId(next.id);
+        const row = document.getElementById("row-" + next.id);
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (e.key === "Enter" && (!t || t === document.body)) openProject(selId);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, selId, total, openProject]);
 
   return (
-    <div className="pf-root v2-root site-root">
-      <Nav active={active} />
+    <div className="tui-root">
+      <TopBar active={active} />
 
-      <main className="v2-main">
+      <main className="tui-main">
         <Hero />
 
         <Section
           id="publications"
-          num="// 02"
-          title={<>Published <em className="em-italic">papers</em>.</>}
+          title="Published papers"
           sub="Peer-reviewed conference papers and journal work on distributed propulsion control, embedded real-time systems, and quaternion-based robot kinematics."
-          count={`${D.publications.length} items`}
+          count={D.publications.length + " items"}
         >
-          <div className="v2-rows">
-            <div className="v2-rows__head mono">
-              <span>#</span>
-              <span>Type</span>
-              <span>Title &amp; Summary</span>
-              <span>Year</span>
-              <span>Action</span>
-            </div>
+          <div className="tui-table">
             {D.publications.map((p, i) => (
-              <PublicationRow key={i} p={p} i={i} />
+              <article key={i} className="tui-line">
+                <span className="tui-line__k">
+                  {p.year}
+                  <em>{p.kind === "Journal" ? "Journal" : "Conference"}</em>
+                </span>
+                <div className="tui-line__v">
+                  <h3>{p.title}</h3>
+                  <p className="tui-line__meta">
+                    {p.venue} / {p.ref} / {p.authorship}
+                  </p>
+                  <p>{p.summary}</p>
+                </div>
+                <a className="tui-cmd" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={"Read: " + p.title}>
+                  Read
+                </a>
+              </article>
             ))}
           </div>
         </Section>
 
         <Section
           id="patents"
-          num="// 03"
-          title={<>Patents <em className="em-italic">pending</em>.</>}
+          title="Patents pending"
           sub="US patent applications covering Elementrailer's core distributed-propulsion architecture and the power-routing strategies that make it practical."
-          count={`${D.patents.length} items`}
+          count={D.patents.length + (D.patents.length === 1 ? " item" : " items")}
         >
-          <div className="v2-rows">
-            <div className="v2-rows__head mono">
-              <span>#</span>
-              <span>Type</span>
-              <span>Title &amp; Summary</span>
-              <span>Year</span>
-              <span>Action</span>
-            </div>
+          <div className="tui-table">
             {D.patents.map((p, i) => (
-              <PatentRow key={i} p={p} i={i} />
+              <article key={i} className="tui-line">
+                <span className="tui-line__k">
+                  {p.year}
+                  <em>Filed</em>
+                </span>
+                <div className="tui-line__v">
+                  <h3>{p.title}</h3>
+                  <p className="tui-line__meta">{p.ref}</p>
+                  <p>{p.summary}</p>
+                </div>
+                <span className="tui-hazard">{p.status}</span>
+              </article>
             ))}
           </div>
         </Section>
 
         <Section
           id="projects"
-          num="// 04"
-          title={<>Selected <em className="em-italic">work</em>.</>}
-          sub="Wearable robotics, vehicle hardware, embedded ML, and the tools I build along the way — some on the road, some on the bench, some in simulation and labelled that way, some coursework I still stand behind. Open any card to read more."
-          count={`${D.projects.length} items`}
+          title="Selected work"
+          sub="Wearable robotics, vehicle hardware, embedded ML, and the tools I build along the way. Some are on the road, some on the bench, some in simulation and labelled that way, some coursework I still stand behind. Open any line to read the full record."
+          count={total + " items"}
         >
-          <div className="site-projects">
-            {D.projectGroups.map((g) => {
-              const inBand = D.projects.filter((p) => p.group === g.id);
-              if (inBand.length === 0) return null;
-
-              const banner = inBand.find((p) => p.feature);
-              const rest = inBand.filter((p) => !p.feature);
-              const rowCls = rest.some((p) => p.compact)
-                ? "site-projects__row site-projects__row--compact"
-                : "site-projects__row";
-
-              return (
-                <ProjectBand key={g.id} label={g.label} count={inBand.length}>
-                  {banner && (
-                    <ProjectCard
-                      p={banner}
-                      idx={inBand.indexOf(banner)}
-                      total={inBand.length}
-                      onOpen={openProject}
-                      feature
-                    />
-                  )}
-                  {rest.length > 0 && (
-                    <div className={rowCls}>
-                      {rest.map((p) => (
-                        <ProjectCard
-                          key={p.id}
-                          p={p}
-                          idx={inBand.indexOf(p)}
-                          total={inBand.length}
-                          onOpen={openProject}
-                          compact={p.compact}
-                        />
-                      ))}
+          <div className="tui-scope">
+            <div className="tui-scope__list">
+              {D.projectGroups.map((g) => {
+                const inBand = ordered.filter((p) => p.group === g.id);
+                if (inBand.length === 0) return null;
+                return (
+                  <section key={g.id} className="tui-band" aria-label={g.label}>
+                    <div className={"tui-band__head" + (g.id === "upright" ? " tui-band__head--dev" : "")}>
+                      <h3>{g.label}</h3>
+                      <span>{inBand.length}</span>
                     </div>
-                  )}
-                </ProjectBand>
-              );
-            })}
+                    {inBand.map((p) => (
+                      <ProjectRow
+                        key={p.id}
+                        p={p}
+                        n={numberOf(p.id)}
+                        selected={p.id === sel.id}
+                        onSelect={setSelId}
+                        onOpen={openProject}
+                      />
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
+            <ProjectPreview p={sel} n={numberOf(sel.id)} total={total} onOpen={openProject} />
           </div>
         </Section>
 
         <Section
           id="experience"
-          num="// 05"
-          title={<>Work <em className="em-italic">history</em>.</>}
-          sub="A compressed CV. Reverse-chronological."
-          count={`${D.experience.length} roles`}
+          title="Work history"
+          sub="A compressed CV, most recent first."
+          count={D.experience.length + " roles"}
         >
-          <div className="v2-exps">
+          <div className="tui-table">
             {D.experience.map((e, i) => (
-              <ExpRow key={i} e={e} last={i === D.experience.length - 1} />
+              <article key={i} className="tui-line tui-line--two">
+                <span className="tui-line__k">{e.years}</span>
+                <div className="tui-line__v">
+                  <h3>{e.role}</h3>
+                  <p className="tui-line__meta">{e.org}</p>
+                  <p>{e.summary}</p>
+                </div>
+              </article>
             ))}
           </div>
         </Section>
 
         <Section
           id="education"
-          num="// 06"
-          title={<>Where I <em className="em-italic">studied</em>.</>}
-          sub="Mechanical engineering, undergraduate through graduate — with the robotics work that became the basis for two co-authored publications."
-          count={`${D.education.length} degrees`}
+          title="Where I studied"
+          sub="Mechanical engineering, undergraduate through graduate, with the robotics work that became the basis for two co-authored publications."
+          count={D.education.length + " degrees"}
         >
-          <div className="site-edus">
+          <div className="tui-table">
             {D.education.map((e, i) => (
-              <EduCard key={i} e={e} />
+              <article key={i} className="tui-line tui-line--two">
+                <span className="tui-line__k">
+                  {e.date}
+                  <em>{e.location}</em>
+                </span>
+                <div className="tui-line__v">
+                  <h3>{e.degree}</h3>
+                  <p className="tui-line__meta">
+                    {e.school}
+                    {e.specialty ? " / " + e.specialty : ""}
+                  </p>
+                  {e.notes && <p>{e.notes}</p>}
+                </div>
+              </article>
             ))}
           </div>
         </Section>
 
         <Contact />
+
+        <footer className="tui-foot">
+          <span>{D.name} / Portfolio / 2026 / v3.0.0</span>
+          <span>Set in JetBrains Mono, Barlow Condensed, Noto Serif Display</span>
+        </footer>
       </main>
 
-      {openProjectObj && <ProjectModal project={openProjectObj} onClose={closeProject} />}
+      <KeyBar active={active} />
+
+      {open && (
+        <ProjectRecord p={open} n={numberOf(open.id)} total={total} onClose={closeProject} onStep={stepProject} />
+      )}
     </div>
   );
 }

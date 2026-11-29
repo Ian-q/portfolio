@@ -1,20 +1,29 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Project } from "@/lib/site-data";
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
 /**
- * Card/modal visual: a muted loop, else a number plate, else the first photo, else a placeholder.
- * A plate wins over a photo so a wide chart can live in the modal gallery uncropped.
+ * A project's visual: a muted loop, else a headline readout, else the first photo, else a
+ * "no signal" slot. A readout wins over a photo so a wide chart can sit in the record's
+ * gallery uncropped.
+ *
+ * `monitor` draws it the way the side monitor shows it: black and white with scanlines.
+ * The record view shows the source colour.
  */
-function ProjectMedia({ p, imgClass }: { p: Project; imgClass: string }) {
+export function ProjectMedia({ p, monitor = false }: { p: Project; monitor?: boolean }) {
   const firstImg = p.images && p.images[0];
+  let inner: React.ReactNode;
+
   if (p.loop) {
-    return (
+    inner = (
       <video
-        className={imgClass}
-        style={p.loop.letterbox ? { objectFit: "contain", background: p.loop.letterbox } : undefined}
+        key={p.loop.src}
+        className="tui-media__fill"
+        style={{ background: p.loop.letterbox || "#000" }}
         src={p.loop.src}
         poster={p.loop.poster}
         autoPlay
@@ -25,125 +34,134 @@ function ProjectMedia({ p, imgClass }: { p: Project; imgClass: string }) {
         aria-label={p.title + " (short muted loop)"}
       />
     );
-  }
-  if (p.plate) {
-    return (
-      <div className="site-plate" aria-label={p.plate.value + (p.plate.unit ? " " + p.plate.unit : "") + ", " + p.plate.caption}>
-        <div className="site-plate__grid" aria-hidden="true" />
-        <div className="site-plate__figure">
-          <span className="serif site-plate__value">{p.plate.value}</span>
-          {p.plate.unit && <span className="mono site-plate__unit">{p.plate.unit}</span>}
+  } else if (p.plate) {
+    inner = (
+      <div
+        className="tui-readout"
+        aria-label={p.plate.value + (p.plate.unit ? " " + p.plate.unit : "") + ", " + p.plate.caption}
+      >
+        <div className="tui-readout__figure">
+          <span className="tui-readout__value">{p.plate.value}</span>
+          {p.plate.unit && <span className="tui-readout__unit">{p.plate.unit}</span>}
         </div>
-        <div className="mono site-plate__caption">{p.plate.caption}</div>
+        <div className="tui-readout__caption">{p.plate.caption}</div>
+      </div>
+    );
+  } else if (firstImg) {
+    inner = <img className="tui-media__fill tui-media__fill--cover" src={firstImg.src} alt={firstImg.alt} loading="lazy" />;
+  } else {
+    inner = (
+      <div className="tui-nosignal">
+        <span>No signal</span>
+        <span>{p.placeholderLabel || p.id}</span>
       </div>
     );
   }
-  if (firstImg) {
-    return <img src={firstImg.src} alt={firstImg.alt} className={imgClass} loading="lazy" />;
-  }
-  return <div className="placeholder-img" data-label={p.placeholderLabel || p.id}></div>;
+
+  const isPicture = Boolean(p.loop) || (!p.plate && Boolean(firstImg));
+  return (
+    <div className={"tui-media" + (monitor && isPicture ? " tui-media--monitor" : "")}>
+      {inner}
+    </div>
+  );
 }
 
-type CardProps = {
-  p: Project;
-  idx: number;
-  total: number;
-  onOpen: (id: string) => void;
-  feature?: boolean;
-  compact?: boolean;
-};
-
-export function ProjectCard({
+/** One line in the project list. */
+export function ProjectRow({
   p,
-  idx,
-  total,
+  n,
+  selected,
+  onSelect,
   onOpen,
-  feature = false,
-  compact = false,
-}: CardProps) {
-  const firstImg = p.images && p.images[0];
-  // The compact variant is a fixed 4-up grid, so a portrait tile would break the
-  // row rhythm. Force landscape framing there regardless of the source image.
-  const orient =
-    !compact && !p.loop && !p.plate && firstImg && firstImg.orient === "portrait" ? "portrait" : "landscape";
-  const mediaCls =
-    "site-project__media " +
-    (feature ? "site-project__media--feature " : "") +
-    (compact ? "site-project__media--compact " : "") +
-    "site-project__media--" +
-    orient;
-
+}: {
+  p: Project;
+  n: number;
+  selected: boolean;
+  onSelect: (id: string) => void;
+  onOpen: (id: string) => void;
+}) {
+  const thumb = p.loop?.poster || p.images?.[0]?.src;
   return (
     <button
       type="button"
-      className={
-        "site-project" +
-        (feature ? " site-project--feature" : "") +
-        (compact ? " site-project--compact" : "")
-      }
-      onClick={() => onOpen(p.id)}
+      id={"row-" + p.id}
+      className={"tui-row" + (selected ? " tui-row--sel" : "")}
       aria-label={"Open project: " + p.title}
+      aria-current={selected ? "true" : undefined}
+      onMouseEnter={() => onSelect(p.id)}
+      onFocus={() => onSelect(p.id)}
+      onClick={() => onOpen(p.id)}
     >
-      <div className={mediaCls}>
-        <ProjectMedia p={p} imgClass="site-project__img" />
-        <div className="site-project__media-meta">
-          <span className="chip">
-            {String(idx + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
-            {"  ·  "}
-            {p.tagCategory.toUpperCase()}
-          </span>
-          <span className="site-project__expand">
-            <span>OPEN</span>
-            <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-              <path d="M7 1h4v4M5 11H1V7M11 1L7.5 4.5M1 11l3.5-3.5" />
-            </svg>
-          </span>
-        </div>
-      </div>
-
-      <div className="site-project__body">
-        {feature && <div className="site-project__featurebadge">FEATURED PROJECT</div>}
-        <div className="site-project__head">
-          <h3 className="site-project__title">{p.title}</h3>
-          <span className="site-project__years">{p.years}</span>
-        </div>
-        <div className="site-project__role">{p.role}</div>
-        <p className="site-project__summary">{p.summary}</p>
-      </div>
+      <span className="tui-row__n">{pad2(n)}</span>
+      <span className="tui-row__title">{p.title}</span>
+      <span className="tui-row__cat">{p.tagCategory}</span>
+      <span className="tui-row__years">{p.years}</span>
+      {thumb && <img className="tui-row__thumb" src={thumb} alt="" loading="lazy" />}
+      <span className="tui-row__summary">{p.summary}</span>
     </button>
   );
 }
 
-export function ProjectBand({
-  label,
-  count,
-  children,
+/** The side monitor: what the selected line is, at a glance. Wide screens only. */
+export function ProjectPreview({
+  p,
+  n,
+  total,
+  onOpen,
 }: {
-  label: string;
-  count: number;
-  children: React.ReactNode;
+  p: Project;
+  n: number;
+  total: number;
+  onOpen: (id: string) => void;
 }) {
   return (
-    <section className="site-band" aria-label={label}>
-      <div className="site-band__head">
-        <h3 className="site-band__label mono">{"// " + label.toUpperCase()}</h3>
-        <span className="site-band__rule" aria-hidden="true" />
-        <span className="site-band__count mono">
-          {String(count).padStart(2, "0")} {count === 1 ? "item" : "items"}
+    <aside className="tui-preview" aria-label={"Selected project: " + p.title}>
+      <div className="tui-preview__bar">
+        <span>
+          {pad2(n)}/{pad2(total)}
         </span>
+        <span>{p.tag}</span>
       </div>
-      {children}
-    </section>
+      <ProjectMedia p={p} monitor />
+      <div className="tui-preview__body">
+        <h3 className="tui-preview__title">{p.title}</h3>
+        <dl className="tui-kv tui-kv--tight">
+          <div>
+            <dt>Role</dt>
+            <dd>{p.role}</dd>
+          </div>
+          <div>
+            <dt>Years</dt>
+            <dd>{p.years}</dd>
+          </div>
+          {p.loop && p.plate && (
+            <div>
+              <dt>Result</dt>
+              <dd>
+                <b>
+                  {p.plate.value}
+                  {p.plate.unit ? " " + p.plate.unit : ""}
+                </b>
+              </dd>
+            </div>
+          )}
+        </dl>
+        <p className="tui-preview__summary">{p.summary}</p>
+        <button type="button" className="tui-cmd tui-cmd--solid" tabIndex={-1} onClick={() => onOpen(p.id)}>
+          <kbd>⏎</kbd> Open record
+        </button>
+      </div>
+    </aside>
   );
 }
 
-function ModalVideo({ src, poster }: { src: string; poster?: string }) {
+function RecordVideo({ src, poster }: { src: string; poster?: string }) {
   const [failed, setFailed] = useState(false);
-  // A missing video file renders nothing rather than a "coming soon" slot.
+  // A missing video file renders nothing rather than an empty slot.
   if (failed) return null;
   return (
     <video
-      className="site-modal__video"
+      className="tui-record__shot"
       src={src}
       poster={poster}
       controls
@@ -154,120 +172,156 @@ function ModalVideo({ src, poster }: { src: string; poster?: string }) {
   );
 }
 
-export function ProjectModal({
-  project,
+/** The full record for one project, over the whole screen. */
+export function ProjectRecord({
+  p,
+  n,
+  total,
   onClose,
+  onStep,
 }: {
-  project: Project | null;
+  p: Project;
+  n: number;
+  total: number;
   onClose: () => void;
+  onStep: (dir: 1 | -1) => void;
 }) {
-  const handleKey = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    },
-    [onClose]
-  );
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    document.addEventListener("keydown", handleKey);
-    document.body.classList.add("modal-open");
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.body.classList.remove("modal-open");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowRight" || e.key === "l") onStep(1);
+      else if (e.key === "ArrowLeft" || e.key === "h") onStep(-1);
+      else if (e.key === "Tab") {
+        // Keep focus inside the record while it is open.
+        const f = paneRef.current?.querySelectorAll<HTMLElement>("a[href], button, video[controls]");
+        if (!f || f.length === 0) return;
+        const first = f[0];
+        const last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
-  }, [handleKey]);
+    document.addEventListener("keydown", onKey);
+    document.body.classList.add("record-open");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.classList.remove("record-open");
+    };
+  }, [onClose, onStep]);
 
-  if (!project) return null;
-  const p = project;
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    paneRef.current?.scrollTo(0, 0);
+  }, [p.id]);
+
   const heroIsPhoto = !p.loop && !p.plate;
-  const rest = p.images && (heroIsPhoto ? p.images.slice(1) : p.images);
+  const rest = heroIsPhoto ? p.images.slice(1) : p.images;
 
   return (
-    <div className="site-modal-backdrop" onClick={onClose}>
+    <div className="tui-record-backdrop" onClick={onClose}>
       <div
-        className="site-modal"
-        onClick={(e) => e.stopPropagation()}
+        ref={paneRef}
+        className="tui-record"
         role="dialog"
         aria-modal="true"
-        aria-labelledby={"modal-" + p.id}
+        aria-labelledby={"record-" + p.id}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="site-modal__bar">
-          <div className="site-modal__crumb">
-            <span>Project</span>
-            <span>/</span>
-            <strong>{p.title}</strong>
+        <div className="tui-record__bar">
+          <h2 id={"record-" + p.id} className="tui-record__title">
+            {p.title}
+          </h2>
+          <div className="tui-record__barmeta">
+            <span>
+              Project {pad2(n)}/{pad2(total)}
+            </span>
+            <span>{p.years}</span>
           </div>
-          <button className="site-modal__close" onClick={onClose} aria-label="Close">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-              <path d="M2 2l10 10M12 2L2 12" />
-            </svg>
+          <button ref={closeRef} type="button" className="tui-record__close" onClick={onClose}>
+            <kbd>Esc</kbd> Close
           </button>
         </div>
 
-        <div className="site-modal__hero">
-          <ProjectMedia p={p} imgClass="site-modal__hero-img" />
+        <div className="tui-chips tui-record__chips">
+          <span className="tui-chip">
+            <i>Field</i>
+            {p.tag}
+          </span>
+          <span className="tui-chip">
+            <i>Role</i>
+            {p.role}
+          </span>
+          {p.loop && p.plate && (
+            <span className="tui-chip tui-chip--hot">
+              <i>Result</i>
+              {p.plate.value}
+              {p.plate.unit ? " " + p.plate.unit : ""}
+            </span>
+          )}
         </div>
 
-        <header className="site-modal__head">
-          <div className="site-modal__tags">
-            <span className="site-modal__tag">{p.tag.toUpperCase()}</span>
-            <span className="site-modal__tag site-modal__tag--years">{p.years}</span>
-            <span className="site-modal__tag site-modal__tag--role">{p.role}</span>
+        <div className="tui-record__grid">
+          <div className="tui-record__visual">
+            <ProjectMedia p={p} />
+            {p.loop && p.plate && <p className="tui-record__caption">{p.plate.caption}</p>}
+            {rest.map((img, i) => (
+              <img key={i} className="tui-record__shot" src={img.src} alt={img.alt} loading="lazy" />
+            ))}
+            {p.videoPath && <RecordVideo src={p.videoPath} poster={p.videoPoster} />}
           </div>
-          <h2 id={"modal-" + p.id} className="site-modal__title">
-            {p.title}
-          </h2>
-          <p className="site-modal__lede">{p.summary}</p>
-        </header>
 
-        <div className="site-modal__body">
-          <div className="site-modal__prose">
+          <div className="tui-record__text">
+            <p className="tui-record__lede">{p.summary}</p>
             {p.long.map((para, i) => (
               <p key={i}>{para}</p>
             ))}
-          </div>
 
-          <aside className="site-modal__side">
-            {p.bullets && p.bullets.length > 0 && (
-              <div className="site-modal__sideblock">
-                <div className="site-modal__sidehead">What&apos;s in it</div>
-                <ul className="site-modal__bullets">
+            {p.bullets.length > 0 && (
+              <section className="tui-record__block">
+                <h3>What&apos;s in it</h3>
+                <ul className="tui-list">
                   {p.bullets.map((b, i) => (
-                    <li key={i}>
-                      <span>{b}</span>
-                    </li>
+                    <li key={i}>{b}</li>
                   ))}
                 </ul>
-              </div>
+              </section>
             )}
-            {p.links && p.links.length > 0 && (
-              <div className="site-modal__sideblock">
-                <div className="site-modal__sidehead">Links</div>
-                <div className="site-modal__links">
+
+            {p.links.length > 0 && (
+              <section className="tui-record__block">
+                <h3>Links</h3>
+                <div className="tui-record__links">
                   {p.links.map((l, i) => (
-                    <a key={i} className="site-modal__linkrow" href={l.href} target="_blank" rel="noopener noreferrer">
-                      <span>{l.label}</span>
-                      <span className="mono">↗</span>
+                    <a key={i} className="tui-cmd" href={l.href} target="_blank" rel="noopener noreferrer">
+                      {l.label}
                     </a>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
-          </aside>
+          </div>
         </div>
 
-        {((rest && rest.length > 0) || p.videoPath) && (
-          <div className="site-modal__gallery">
-            <div className="site-modal__galleryhead">More</div>
-            <div className="site-modal__grid">
-              {rest &&
-                rest.map((img, i) => (
-                  <img key={i} src={img.src} alt={img.alt} loading="lazy" />
-                ))}
-              {p.videoPath && <ModalVideo src={p.videoPath} poster={p.videoPoster} />}
-            </div>
-          </div>
-        )}
+        <div className="tui-record__keys">
+          <button type="button" className="tui-cmd" onClick={() => onStep(-1)}>
+            <kbd>←</kbd> Previous
+          </button>
+          <button type="button" className="tui-cmd" onClick={() => onStep(1)}>
+            <kbd>→</kbd> Next
+          </button>
+        </div>
       </div>
     </div>
   );
