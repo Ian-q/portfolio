@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "portfolio",
+  "compatibility_date": "2026-11-30",
+  // Assets only: no Worker script, just the static export.
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
