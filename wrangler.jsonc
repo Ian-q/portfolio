@@ -2,6 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "portfolio",
   "compatibility_date": "2026-11-30",
+  // www is attached too, so a Cloudflare redirect rule can send it to the bare domain.
+  "routes": [
+    { "pattern": "ianadelman.dev", "custom_domain": true },
+    { "pattern": "www.ianadelman.dev", "custom_domain": true }
+  ],
   // Assets only: no Worker script, just the static export.
   "assets": {
     "directory": "./out",
